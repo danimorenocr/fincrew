@@ -1,8 +1,10 @@
+import "dotenv/config";
 import express from "express";
 import { z } from "zod";
 import { db, seed } from "./db.js";
 import { makeBelo } from "./belo.js";
 import { frontRouter } from "./front.js";
+import { authRouter, requireAuth } from "./auth.js";
 import { runSavingsAgent, approveProposal, rejectProposal, chat, spendByCategory } from "./agent.js";
 
 seed();
@@ -11,7 +13,7 @@ export const app = express();
 app.use(express.json());
 app.use((_, res, next) => {
   res.setHeader("access-control-allow-origin", process.env.CORS_ORIGIN ?? "*");
-  res.setHeader("access-control-allow-headers", "content-type");
+  res.setHeader("access-control-allow-headers", "content-type,authorization");
   res.setHeader("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   next();
 });
@@ -19,8 +21,16 @@ app.options("/{*any}", (_, res) => res.sendStatus(204));
 
 const wrap = (fn: express.RequestHandler): express.RequestHandler => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-app.use("/api/front", frontRouter(belo));
 app.get("/health", (_, res) => res.json({ ok: true, belo: belo.mode }));
+app.use("/api/front/auth", authRouter);
+app.use("/api", requireAuth);
+const frontByUser = new Map<number, ReturnType<typeof frontRouter>>();
+app.use("/api/front", (req, res, next) => {
+  const { id, name } = res.locals.authUser as { id: number; name: string };
+  let router = frontByUser.get(id);
+  if (!router) { router = frontRouter(belo, name); frontByUser.set(id, router); }
+  router(req, res, next);
+});
 
 // Inicio: saldos, alcancías, gasto vs presupuesto, últimos eventos
 app.get("/api/home", wrap(async (_, res) => {

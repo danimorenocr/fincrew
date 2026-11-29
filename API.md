@@ -1,6 +1,16 @@
 # Fincrew API (contrato para el front)
 
 Base: `http://localhost:3000` (variable PORT). Todas las rutas de datos van bajo `/api`. JSON en request y response. CORS abierto (CORS_ORIGIN lo restringe). Montos en COP, enteros (sin decimales). Fechas ISO 8601 UTC.
+Salvo `/health` y las rutas de registro, inicio de sesión y recuperación de contraseña, las rutas `/api/*` requieren `Authorization: Bearer <token>`.
+`POST /api/front/auth/register` con `{ "name":"Sofía", "email":"sofia@example.com", "password":"clave123", "remember":true }` y `POST /api/front/auth/login` con `{ "email":"sofia@example.com", "password":"clave123", "remember":true }` devuelven `{ "token":"...", "user":{ "id":1, "name":"Sofía", "email":"sofia@example.com", "avatarUrl":null } }`. `GET /api/front/auth/me` devuelve `{ "user":{...} }`; `POST /api/front/auth/logout` invalida el token.
+
+`PATCH /api/front/auth/profile` con `{ "avatarUrl":"https://ejemplo.com/foto.jpg" }` guarda la foto del usuario autenticado y devuelve `{ "user":{...} }`. Envía `null` para restaurar la foto predeterminada. Solo acepta URL HTTP o HTTPS.
+
+Recuperación de contraseña (requiere configurar SMTP y `FRONTEND_URL` en el backend):
+
+- `POST /api/front/auth/forgot-password` con `{ "email":"sofia@example.com" }` devuelve `{ "message":"Si existe una cuenta..." }` tanto si el correo está registrado como si no. Si el envío no está configurado o falla, devuelve 503.
+- `GET /api/front/auth/reset-password/validate?token=<token>` devuelve `{ "valid":true|false }`.
+- `POST /api/front/auth/reset-password` con `{ "token":"...", "password":"nuevaClave123" }` devuelve `{ "message":"Contraseña actualizada. Ya puedes iniciar sesión." }`. El enlace vence en 30 minutos y se consume al usarlo; también se invalidan las sesiones anteriores.
 Errores: HTTP 4xx/5xx con `{ "error": "mensaje" }`; en validación (400) `error` es la lista de problemas.
 `GET /health` -> `{ "ok": true, "belo": "mock" | "mcp" }`
 

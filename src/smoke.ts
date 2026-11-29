@@ -3,8 +3,17 @@ process.env.DB_PATH = ":memory:";
 const { app } = await import("./server.js");
 const srv = app.listen(0);
 const base = `http://localhost:${(srv.address() as any).port}`;
-const j = async (m: string, p: string, b?: unknown) => (await fetch(base + p, { method: m, headers: { "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined })).json() as Promise<any>;
+let token = "";
+const j = async (m: string, p: string, b?: unknown) => (await fetch(base + p, { method: m, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: b ? JSON.stringify(b) : undefined })).json() as Promise<any>;
 const ok = (c: boolean, m: string) => { console.log((c ? "OK   " : "FAIL ") + m); if (!c) process.exitCode = 1; };
+
+ok((await j("GET", "/api/home")).error !== undefined, "sin sesión no se accede a la API");
+const registered = await j("POST", "/api/front/auth/register", { name: "Sofía", email: "sofia@example.com", password: "clave123" });
+token = registered.token;
+ok(Boolean(token) && registered.user.name === "Sofía", "registro crea cuenta y sesión");
+ok((await j("GET", "/api/front/auth/me")).user.email === "sofia@example.com", "sesión identifica al usuario");
+ok((await j("POST", "/api/front/auth/login", { email: "sofia@example.com", password: "incorrecta" })).error !== undefined, "contraseña incorrecta rechazada");
+ok(Boolean((await j("POST", "/api/front/auth/login", { email: "sofia@example.com", password: "clave123" })).token), "inicio de sesión correcto");
 
 const home = await j("GET", "/api/home");
 ok(home.budget.find((b: any) => b.category === "comida").percent === 93, "comida va en 93%");
@@ -33,4 +42,11 @@ ok((await j("POST", "/api/front/chat", { text: "saldo" })).agent.from === "agent
 ok((await j("POST", "/api/front/chat", { text: "cuánto gasté en comida" })).agent.text.startsWith("En Comida llevas $450.000 de $600.000 (75%)"), "front: chat alineado con front");
 ok((await j("GET", "/api/front/belo")).connected === false, "front: /belo sin token -> connected:false");
 const why = (await j("POST", "/api/front/chat", { text: "por qué me propusiste eso" })).agent.text; console.log(why); ok(why.includes("Regla") || why.includes("regla"), "front: chat explica razón y regla");
+const firstToken = token;
+const other = await j("POST", "/api/front/auth/register", { name: "Luis", email: "luis@example.com", password: "clave456" });
+token = other.token;
+ok((await j("GET", "/api/front/approvals")).pending.length === 3, "cada usuario tiene su propia demo");
+token = firstToken;
+await j("POST", "/api/front/auth/logout");
+ok((await j("GET", "/api/front/approvals")).error !== undefined, "cerrar sesión invalida el token");
 srv.close();

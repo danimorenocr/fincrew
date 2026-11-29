@@ -65,7 +65,7 @@ async function liveBelo() {
   return data;
 }
 
-export function frontRouter(belo: Belo) {
+export function frontRouter(belo: Belo, displayName = "Sofía") {
   const r = Router();
   const s = {
     agents: clone(agentProfiles) as any[],
@@ -85,7 +85,7 @@ export function frontRouter(belo: Belo) {
     activity: clone(activityEntries) as any[],
     chat: [
       { id: 1, from: "user", text: "Separa el 20% de mis próximos ingresos", time: "09:14" },
-      { id: 2, from: "agent", text: "¡Listo, Sofía! Puedo ayudarte con eso. 🐷\nCrearé una regla para separar automáticamente el 20% de cada ingreso que recibas, y lo moveré a tu cuenta de ahorro.", time: "09:14" },
+      { id: 2, from: "agent", text: `¡Listo, ${displayName.split(" ")[0]}! Puedo ayudarte con eso. 🐷\nCrearé una regla para separar automáticamente el 20% de cada ingreso que recibas, y lo moveré a tu cuenta de ahorro.`, time: "09:14" },
       { id: 3, from: "agent", text: "Así tu dinero se ahorra sin que tengas que hacerlo manualmente, y te acercas más rápido a tus metas. ¿Te parece bien?", time: "09:14" },
     ] as any[],
     chatRule: { percent: 20, confirmed: false },
